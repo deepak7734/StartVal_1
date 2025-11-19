@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import UnicornStudioEmbed from "@/components/UnicornStudioEmbed";
 
 // Form step types
 type FormStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
@@ -161,6 +162,29 @@ export default function Home() {
     }, 100);
   };
 
+  const isStepValid = () => {
+    switch (currentStep) {
+      case 1:
+        return formData.ideaOverview && formData.motivation;
+      case 2:
+        return formData.problem && formData.problemImportance;
+      case 3:
+        return formData.targetUser;
+      case 4:
+        return formData.solution && formData.uniqueness;
+      case 5:
+        return formData.stage;
+      case 6:
+        return formData.validationGoal.length > 0;
+      case 7:
+        return formData.industry && formData.tone && formData.depth;
+      case 8:
+        return true;
+      default:
+        return false;
+    }
+  };
+
   const handleNext = () => {
     if (currentStep < 8) {
       setCurrentStep((currentStep + 1) as FormStep);
@@ -174,28 +198,102 @@ export default function Home() {
   };
 
   const handleGenerate = async () => {
+    // Validate required fields
+    const requiredFields = [
+      { field: formData.ideaOverview, name: "Idea Overview" },
+      { field: formData.motivation, name: "Motivation" },
+      { field: formData.problem, name: "Problem" },
+      { field: formData.problemImportance, name: "Problem Importance" },
+      { field: formData.targetUser, name: "Target User" },
+      { field: formData.solution, name: "Solution" },
+      { field: formData.uniqueness, name: "Uniqueness" },
+      { field: formData.stage, name: "Development Stage" },
+      { field: formData.validationGoal.length > 0, name: "Validation Goal" },
+      { field: formData.industry, name: "Industry" },
+      { field: formData.tone, name: "Survey Tone" },
+      { field: formData.depth, name: "Survey Depth" },
+    ];
+
+    const missingField = requiredFields.find(({ field }) => !field);
+    if (missingField) {
+      alert(`Please fill in: ${missingField.name}`);
+      return;
+    }
+
     setIsGenerating(true);
     
-    // Simulate AI generation
-    await new Promise(resolve => setTimeout(resolve, 3000));
-    
-    // Mock generated questions
-    const questions = [
-      "How often do you currently face the problem that our solution addresses?",
-      "What is your biggest pain point when dealing with this issue?",
-      "How much time/money do you currently spend solving this problem?",
-      "What existing solutions have you tried, and why didn't they work?",
-      "How likely are you to recommend this solution to a colleague?",
-      "What features would be most valuable to you?",
-      "What would prevent you from using this solution?",
-      "How much would you be willing to pay for this solution?",
-      "When would you want to start using this product?",
-      "What additional features would make this a must-have for you?"
-    ];
-    
-    setGeneratedQuestions(questions);
-    setIsGenerating(false);
-    setShowResults(true);
+    try {
+      // Call Gemini API to generate questions
+      console.log('Sending request to generate questions with data:', formData);
+      
+      const response = await fetch("/api/generate-questions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      });
+
+      console.log('Response status:', response.status, response.statusText);
+      
+      // Get response as text first to handle HTML error pages
+      const responseText = await response.text();
+      console.log('Response text (first 200 chars):', responseText.substring(0, 200));
+      
+      let data;
+      try {
+        data = JSON.parse(responseText);
+        console.log('Response data:', data);
+      } catch (parseError) {
+        console.error('❌ Failed to parse response as JSON. Response was:', responseText.substring(0, 500));
+        throw new Error('Server returned invalid response. Please check server logs.');
+      }
+      console.log('Questions in response:', data.questions?.length || 0);
+      console.log('Is fallback:', data.isFallback);
+      
+      // ALWAYS check for questions first - use them if they exist, regardless of errors
+      if (data.questions && Array.isArray(data.questions) && data.questions.length > 0) {
+        console.log('✅ Successfully received questions:', data.questions.length);
+        console.log('Questions:', data.questions);
+        setGeneratedQuestions(data.questions);
+        setShowResults(true);
+        
+        // Log info about fallback status
+        if (data.isFallback) {
+          console.warn('⚠️ Using fallback questions (AI generation may have failed)');
+        } else {
+          console.log('✅ AI-generated questions received successfully!');
+        }
+        
+        // Log warning if there was an error message but we still got questions
+        if (data.error) {
+          console.warn('⚠️ API warning (but questions received):', data.error);
+        }
+        return; // Exit early - we have questions!
+      }
+      
+      // Only throw error if we have NO questions at all
+      console.error('❌ No questions received in response');
+      throw new Error(data.error || data.message || "No questions received from server");
+    } catch (error: any) {
+      console.error("Error generating questions:", error);
+      console.error("Error details:", {
+        message: error.message,
+        stack: error.stack,
+        name: error.name
+      });
+      // Use fallback questions if there's an error
+      setGeneratedQuestions([
+        "How often do you currently face the problem that this solution addresses?",
+        "What is your biggest pain point when dealing with this issue?",
+        "How much time or money do you currently spend solving this problem?",
+        "What existing solutions have you tried, and why didn't they work for you?",
+        "On a scale of 1-10, how likely are you to recommend this solution to others?"
+      ]);
+      setShowResults(true);
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const handleCopyLink = () => {
@@ -469,6 +567,10 @@ export default function Home() {
 
       {/* Hero Section */}
       <section className="relative min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 overflow-hidden">
+        <div className="absolute inset-0 pointer-events-none">
+          <UnicornStudioEmbed height="100vh" className="h-full w-full" />
+        </div>
+
         {/* Floating orb */}
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-cyan-500/20 rounded-full blur-3xl floating-orb" />
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl floating-orb" style={{ animationDelay: '3s' }} />
@@ -604,6 +706,7 @@ export default function Home() {
                       </Button>
                       <Button
                         onClick={handleNext}
+                        disabled={!isStepValid()}
                         className="btn-glow"
                       >
                         Next

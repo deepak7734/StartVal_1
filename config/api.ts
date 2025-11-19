@@ -9,10 +9,12 @@ export const API_CONFIG = {
   API_KEY: process.env.NEXT_PUBLIC_API_KEY || '',
   JWT_SECRET: process.env.JWT_SECRET || '',
   
-  // External API Keys
+  // External API Keys (for AI services - use lib/ai-service.ts instead)
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || '',
   GOOGLE_AI_API_KEY: process.env.GOOGLE_AI_API_KEY || '',
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY || '', // Alias for GOOGLE_AI_API_KEY
+  OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || '',
   
   // Database Configuration
   DATABASE_URL: process.env.DATABASE_URL || '',

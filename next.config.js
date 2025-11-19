@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'export',
+  // Removed 'output: export' - API routes require server-side rendering
   eslint: {
     ignoreDuringBuilds: true,
   },
